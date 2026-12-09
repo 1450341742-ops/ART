@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {readBrief, validLesson, sampleLesson, lessonAgent, imageTool, views} from './agent.mjs';
 import {makePptx} from './pptx.mjs';
 
-const assets = {'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
+const assets = {'/studio3d':['studio3d.html','text/html'],'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
 const configured = () => Boolean(process.env.OPENAI_API_KEY?.trim());
 let activeRequests = 0;
 

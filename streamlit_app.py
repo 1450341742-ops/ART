@@ -10,6 +10,7 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.util import Inches, Pt
 import streamlit as st
+import streamlit.components.v1 as components
 
 
 SAMPLE = Path(__file__).with_name("streamlit_sample.json")
@@ -182,6 +183,10 @@ def render():
                     st.session_state.brief = brief
                     st.session_state.pictures = {}
                     st.session_state.revision += 1
+
+    with st.expander("3D 写生、动态与课堂视频"):
+        viewer = Path(__file__).with_name("public") / "studio3d.html"
+        components.html(viewer.read_text(encoding="utf-8"), height=680, scrolling=True)
 
     lesson = st.session_state.lesson
     pictures = st.session_state.pictures

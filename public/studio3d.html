@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sketch Bloom · 3D 写生</title>
+<style>
+:root{color:#382d25;background:#f7f2e8;font:15px/1.5 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0}main{max-width:1000px;margin:auto;padding:16px}h1{font-size:23px;margin:0 0 12px}fieldset{border:0;padding:0;margin:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}button,select,.file{background:#fffaf1;color:inherit;border:1px solid #cbbbad;border-radius:9px;padding:8px;font:inherit}button,.file{cursor:pointer}button:disabled{opacity:.5;cursor:default}button[aria-pressed=true]{background:#7f4033;color:white}input[type=file]{max-width:235px}model-viewer,#clip{display:block;width:100%;height:380px;background:radial-gradient(ellipse,#fefbf4,#ebdcc9);border-radius:14px;margin:12px 0;touch-action:pan-y}[hidden]{display:none!important}#status{min-height:1.5em;margin:8px 0;color:#704436}#camera{width:120px;border-radius:8px;transform:scaleX(-1)}label{font-size:14px}a{color:#704436}
+</style></head><body><main>
+<h1>3D 写生观察</h1>
+<fieldset><label>示例 <select id="model"><option value="flower">花朵绽放</option><option value="vase">陶瓶</option><option value="fruit">苹果</option></select></label>
+<label>导入 GLB <input id="glb" type="file" accept=".glb,model/gltf-binary"></label>
+<label>导入课堂视频 <input id="video-file" type="file" accept="video/*"></label></fieldset>
+<model-viewer id="viewer" alt="写生物体三维模型" camera-controls shadow-intensity="1" interaction-prompt="none"></model-viewer>
+<video id="clip" controls playsinline hidden></video>
+<fieldset id="controls"><button data-angle="0deg 75deg auto">正面</button><button data-angle="90deg 75deg auto">侧面</button><button data-angle="0deg 10deg auto">俯视</button>
+<button id="motion">播放</button>
+<label>模型朝向 <input id="light" type="range" min="0" max="360" value="45"></label>
+</fieldset>
+<fieldset><button id="camera-toggle" aria-pressed="false">启用手势</button><video id="camera" muted playsinline hidden></video></fieldset><p id="status" role="status" aria-live="polite">正在载入 3D 查看器…</p>
+</main><script type="module">
+const byId = id => document.getElementById(id);
+const viewer = byId('viewer'), clip = byId('clip'), motion = byId('motion');
+const status = message => { byId('status').textContent = message; };
+let currentUrl, version = 0, moving = false, loaded = false;
+
+function buildModel(subject) {
+  const doc = {
+    asset:{version:'2.0', generator:'Sketch Bloom'}, scene:0, scenes:[{nodes:[]}],
+    nodes:[], meshes:[], materials:[], accessors:[], bufferViews:[], buffers:[], animations:[]
+  };
+  const buffers = [];
+  let offset = 0;
+  function accessor(values, width, bounds=false) {
+    const data = new Float32Array(values), index = doc.bufferViews.length;
+    doc.bufferViews.push({buffer:0,byteOffset:offset,byteLength:data.byteLength});
+    offset += data.byteLength;
+    buffers.push(new Uint8Array(data.buffer));
+    const item = {bufferView:index,componentType:5126,count:values.length/width,type:width===1?'SCALAR':'VEC'+width};
+    if (bounds) {
+      item.min=Array(width).fill(Infinity);item.max=Array(width).fill(-Infinity);
+      values.forEach((value,i)=>{const axis=i%width;item.min[axis]=Math.min(item.min[axis],value);item.max[axis]=Math.max(item.max[axis],value);});
+    }
+    doc.accessors.push(item);
+    return doc.accessors.length-1;
+  }
+  function lathe(profile,color) {
+    const points=[], normals=[];
+    const point = ([r,y],i) => [r*Math.cos(i*Math.PI/20),y,r*Math.sin(i*Math.PI/20)];
+    function triangle(a,b,c) {
+      const u=b.map((v,i)=>v-a[i]),v=c.map((x,i)=>x-a[i]);
+      const normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+      const length=Math.hypot(...normal);
+      if (length<1e-9) return;
+      points.push(...a,...b,...c);normals.push(...normal.map(n=>n/length),...normal.map(n=>n/length),...normal.map(n=>n/length));
+    }
+    for(let row=1;row<profile.length;row++){
+      for(let i=0;i<40;i++){
+        const a=point(profile[row-1],i), b=point(profile[row-1],i+1);
+        const c=point(profile[row],i+1), d=point(profile[row],i);
+        triangle(a,d,c);triangle(a,c,b);
+      }
+    }
+    const material=doc.materials.length;
+    doc.materials.push({pbrMetallicRoughness:{baseColorFactor:[...color,1],metallicFactor:0,roughnessFactor:.72}});
+    doc.meshes.push({primitives:[{attributes:{POSITION:accessor(points,3,true),NORMAL:accessor(normals,3)},material}]});
+    return doc.meshes.length-1;
+  }
+  function node(mesh,translation=[0,0,0],rotation=[0,0,0,1],scale=[1,1,1],inScene=true) {
+    doc.nodes.push({mesh,translation,rotation,scale});
+    const index=doc.nodes.length-1;
+    if(inScene)doc.scenes[0].nodes.push(index);
+    return index;
+  }
+  const sphere = profileColor => lathe(Array.from({length:19},(_,i)=>[Math.sin(i*Math.PI/18),-Math.cos(i*Math.PI/18)]),profileColor);
+  if(subject==='vase'){
+    node(lathe([[0,0],[.38,0],[.47,.12],[.59,.42],[.63,.68],[.57,.91],[.4,1.15],[.29,1.38],[.30,1.62],[.37,1.68],[.36,1.75],[.28,1.75],[.24,1.58],[.23,1.38],[.28,1.25],[.36,1.02],[0,.7]],[.40,.58,.55]));
+  }else if(subject==='fruit'){
+    node(lathe([[0,.06],[.18,0],[.34,.07],[.53,.28],[.63,.58],[.62,.82],[.55,1],[.4,1.1],[.23,1.09],[.09,1.02],[0,1.01]],[.68,.13,.075]));
+    node(lathe([[0,0],[.04,0],[.04,.23],[0,.23]],[.24,.14,.06]),[.015,1,0],[0,0,-.18,.984]);
+  }else{
+    node(lathe([[0,0],[.05,0],[.04,1.2],[0,1.2]],[.16,.35,.13]));
+    const leaf=sphere([.21,.45,.18]);
+    node(leaf,[.22,.46,0],[0,0,-.52,.854],[.08,.34,.13]);
+    node(leaf,[-.18,.27,0],[0,0,.52,.854],[.065,.28,.11]);
+    node(sphere([.94,.64,.12]),[0,1.26,0],[0,0,0,1],[.13,.14,.13]);
+    const petal=sphere([.79,.19,.31]), animation={name:'Bloom',samplers:[],channels:[]};
+    const times=accessor([0,1.8,3.6],1,true);
+    for(let i=0;i<7;i++){
+      const yaw=i*2*Math.PI/7;
+      const pivot=doc.nodes.length;
+      doc.nodes.push({translation:[0,1.15,0],rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],children:[pivot+1]});
+      doc.scenes[0].nodes.push(pivot);
+      const feature=node(petal,[0,.19,.14],[0,0,0,1],[.165,.30,.095],false);
+      const frames=[.15,1.13,.15].flatMap(angle=>[Math.sin(angle/2),0,0,Math.cos(angle/2)]);
+      animation.samplers.push({input:times,output:accessor(frames,4)});
+      animation.channels.push({sampler:i,target:{node:feature,path:'rotation'}});
+    }
+    doc.animations.push(animation);
+  }
+  doc.buffers.push({byteLength:offset});
+  const json=new TextEncoder().encode(JSON.stringify(doc)), padded=(json.length+3)&~3;
+  const header=new ArrayBuffer(20), jsonHeader=new DataView(header), binHeader=new ArrayBuffer(8);
+  jsonHeader.setUint32(0,0x46546c67,true);jsonHeader.setUint32(4,2,true);
+  jsonHeader.setUint32(8,28+padded+offset,true);jsonHeader.setUint32(12,padded,true);
+  jsonHeader.setUint32(16,0x4e4f534a,true);
+  const bin=new DataView(binHeader);bin.setUint32(0,offset,true);bin.setUint32(4,0x004e4942,true);
+  return new Blob([header,json,new Uint8Array(padded-json.length).fill(32),binHeader,...buffers],{type:'model/gltf-binary'});
+}
+
+async function loadViewer() {
+  if (customElements.get('model-viewer')) return;
+  await import('https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js');
+  await customElements.whenDefined('model-viewer');
+}
+
+function stopMotion() {
+  moving=false;viewer.pause?.();viewer.removeAttribute('auto-rotate');motion.textContent='播放';
+}
+
+function setAsset(blob,isVideo=false) {
+  const old=currentUrl;currentUrl=URL.createObjectURL(blob);
+  stopMotion(); clip.pause(); clip.removeAttribute('src'); clip.load();
+  viewer.removeAttribute('src');
+  clip.hidden=!isVideo;viewer.hidden=isVideo;byId('controls').hidden=isVideo;
+  loaded=false;motion.disabled=true;
+  if(isVideo){clip.src=currentUrl;status('正在载入本地视频。');}
+  else{viewer.src=currentUrl;status('正在载入模型。');}
+  if(old)URL.revokeObjectURL(old);
+}
+
+viewer.addEventListener('load',()=>{
+  loaded=true;motion.disabled=false;
+  status('拖动旋转，滚轮或双指缩放。');
+});
+viewer.addEventListener('error',()=>{loaded=false;stopMotion();motion.disabled=true;status('无法显示模型。请检查文件、网络或浏览器的 WebGL 支持。');});
+clip.addEventListener('loadedmetadata',()=>status('课堂视频已就绪。'));
+clip.addEventListener('error',()=>status('浏览器无法播放此视频，请使用 MP4 或 WebM。'));
+for(const button of document.querySelectorAll('[data-angle]')){
+  button.addEventListener('click',()=>{viewer.cameraOrbit=button.dataset.angle;});
+}
+byId('light').addEventListener('input',event=>{viewer.orientation='0deg 0deg '+event.target.value+'deg';});
+motion.addEventListener('click',()=>{
+  if(!loaded)return;
+  if(moving){stopMotion();return;}
+  if(viewer.availableAnimations?.length){viewer.animationName=viewer.availableAnimations[0];viewer.play();}
+  else viewer.setAttribute('auto-rotate','');
+  moving=true;motion.textContent='暂停';
+});
+async function selectBuiltIn() {
+  const request=++version;
+  try{await loadViewer();if(request===version)setAsset(buildModel(byId('model').value));}
+  catch{if(request===version)status('3D 组件未能加载。请检查网络后刷新页面，或导入课堂视频。');}
+}
+byId('model').addEventListener('change',selectBuiltIn);
+byId('glb').addEventListener('change',async event=>{
+  const file=event.target.files[0];event.target.value='';
+  if(!file)return;
+  const request=++version;
+  try{
+    if(file.size<20||file.size>25*1024*1024)throw new Error('请选择 25 MB 以下的 GLB 文件。');
+    const bytes=await file.arrayBuffer(), header=new DataView(bytes);
+    if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||
+       header.getUint32(8,true)!==file.size||header.getUint32(16,true)!==0x4e4f534a||
+       header.getUint32(12,true)>file.size-20)throw new Error('请选择有效的 GLB 2.0 文件。');
+    const model=JSON.parse(new TextDecoder().decode(bytes.slice(20,20+header.getUint32(12,true))));
+    if([...(model.buffers??[]),...(model.images??[])].some(item=>item.uri&&!item.uri.startsWith('data:')))
+      throw new Error('请选择纹理和网格均内嵌的 GLB 文件。');
+    await loadViewer();
+    if(request===version)setAsset(file);
+  }catch(error){if(request===version)status(error instanceof SyntaxError?'GLB 文件内容无效。':error.message);}
+});
+byId('video-file').addEventListener('change',event=>{
+  const file=event.target.files[0];event.target.value='';
+  if(!file)return;
+  if(!file.type.startsWith('video/')||file.size>100*1024*1024){status('请选择 100 MB 以下的视频。');return;}
+  ++version;setAsset(file,true);
+});
+window.addEventListener('pagehide',()=>{if(currentUrl)URL.revokeObjectURL(currentUrl);},{once:true});
+let cameraEpoch=0, stream, recognizer, recognizerPromise, timer;
+const camera=byId('camera'), cameraButton=byId('camera-toggle');
+function stopCamera() {
+  ++cameraEpoch;clearInterval(timer);
+  stream?.getTracks().forEach(track=>track.stop());stream=undefined;
+  camera.srcObject=null;camera.hidden=true;
+  cameraButton.textContent='启用手势';cameraButton.setAttribute('aria-pressed','false');
+}
+function setupRecognizer() {
+  recognizerPromise ??= (async ()=>{
+    const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304';
+    const {FilesetResolver,GestureRecognizer}=await import(base+'/vision_bundle.mjs');
+    const files=await FilesetResolver.forVisionTasks(base+'/wasm');
+    return GestureRecognizer.createFromOptions(files,{
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task'},
+      runningMode:'VIDEO',numHands:2
+    });
+  })().catch(error=>{recognizerPromise=undefined;throw error;});
+  return recognizerPromise;
+}
+cameraButton.addEventListener('click',async ()=>{
+  if(cameraButton.getAttribute('aria-pressed')==='true'){stopCamera();status('手势已关闭，仍可使用鼠标和触屏。');return;}
+  if(!navigator.mediaDevices?.getUserMedia){status('当前页面无法使用摄像头，请在本地工作台独立打开 3D 写生页。');return;}
+  const request=++cameraEpoch;
+  cameraButton.setAttribute('aria-pressed','true');cameraButton.textContent='关闭手势';
+  status('等待摄像头权限并加载手势模型。');
+  try{
+    const chosen=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240,facingMode:'user'},audio:false});
+    if(request!==cameraEpoch){chosen.getTracks().forEach(track=>track.stop());return;}
+    stream=chosen;camera.srcObject=stream;
+    await camera.play();
+    recognizer=await setupRecognizer();
+    if(request!==cameraEpoch)return;
+    camera.hidden=false;
+    status('张掌播放，握拳暂停。单手向左右移动旋转，双手改变间距缩放。');
+    let accepted='',frames=0, previousX, previousDistance, lastTime=-1;
+    timer=setInterval(()=>{
+      if(camera.readyState<2||camera.currentTime===lastTime)return;
+      lastTime=camera.currentTime;
+      try{
+        const result=recognizer.recognizeForVideo(camera,performance.now());
+        const hands=result.landmarks??[], best=result.gestures?.[0]?.[0];
+        const name=best?.score>=.7?best.categoryName:'';
+        frames=name===accepted?frames+1:1;accepted=name;
+        if(frames===3){
+          if(name==='Open_Palm'&&!moving&&loaded)motion.click();
+          if(name==='Closed_Fist'&&moving)stopMotion();
+          if(!clip.hidden&&name==='Open_Palm')clip.play().catch(()=>{});
+          if(!clip.hidden&&name==='Closed_Fist')clip.pause();
+        }
+        if(!loaded||viewer.hidden)return;
+        const {theta,phi,radius}=viewer.getCameraOrbit();
+        if(hands.length===2){
+          const distance=Math.max(.06,Math.hypot(hands[0][0].x-hands[1][0].x,hands[0][0].y-hands[1][0].y));
+          if(previousDistance && Math.abs(distance-previousDistance)>.008){
+            const next=radius*Math.max(.85,Math.min(1.15,previousDistance/distance));
+            viewer.cameraOrbit=theta+'rad '+phi+'rad '+next+'m';
+          }
+          previousDistance=distance;previousX=undefined;
+        }else{
+          const x=hands.length===1&&name==='Open_Palm'?hands[0][0].x:undefined;
+          if(x!==undefined&&previousX!==undefined&&Math.abs(x-previousX)>.012){
+            viewer.cameraOrbit=(theta+(x-previousX)*4)+'rad '+phi+'rad '+radius+'m';
+          }
+          previousX=x;previousDistance=undefined;
+        }
+      }catch{stopCamera();status('手势识别中断，已关闭摄像头。');}
+    },105);
+  }catch{if(request===cameraEpoch){stopCamera();status('摄像头权限或手势模型不可用。可继续用鼠标、触屏和播放按钮。');}}
+});
+window.addEventListener('pagehide',()=>{stopCamera();recognizer?.close();},{once:true});
+
+selectBuiltIn();
+</script></body></html>
+

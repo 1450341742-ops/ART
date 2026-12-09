@@ -27,6 +27,9 @@ test('serves the workbench, sample, and PPTX endpoint',async()=>{
     const page=await fetch(base);
     assert.match(await page.text(),/今天画什么/);
     assert.equal((await fetch(base+'/app.js')).status,200);
+    const studio=await fetch(base+'/studio3d');
+    assert.equal(studio.status,200);
+    assert.match(await studio.text(),/3D 写生观察/);
     const {lesson}=await (await fetch(base+'/api/sample')).json();
     const post=(path,body,headers={})=>fetch(base+path,{method:'POST',
       headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
