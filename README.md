@@ -28,3 +28,11 @@
 
 当前服务绑定本机回环地址。多人部署需要先加入登录、用户数据隔离及按账户限额。
 
+
+## Streamlit Community Cloud
+
+在部署界面选择仓库 `1450341742-ops/ART`、分支 `main`，将 Main file path 填为 `streamlit_app.py`。依赖由仓库根目录的 `requirements.txt` 提供。
+
+打开应用即可编辑郁金香示例教案并下载可编辑 PPTX。AI 教案和参考图需要在侧栏输入本次会话的 OpenAI API 密钥。课件编辑和图片保存在当前会话，需要留存时请下载 PPTX。互动郁金香和浏览器课件库可通过上面的 Node.js 工作台体验。
+
+本地运行 Streamlit 版时，先执行 `python -m pip install -r requirements.txt`，再执行 `python -m streamlit run streamlit_app.py`。
