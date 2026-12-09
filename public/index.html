@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>写生课间 · 美术备课工作台</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<body><header><a class="brand" href="/">写生课间<span>美术备课工作台</span></a><span id="mode">连接中</span></header>
+<main><section class="intro"><h1>今天画什么？</h1><p>准备一堂课，给学生一双观察的眼睛。</p></section>
+<div class="workbench"><aside>
+<form id="brief"><h2>课程设置</h2>
+<label>课程主题<input name="theme" required maxlength="60" value="郁金香写生"></label>
+<label>绘画媒介<select name="medium"><option>素描</option><option>水彩</option><option>油画</option><option>国画</option></select></label>
+<label>学生水平<select name="level"><option>儿童入门</option><option>青少年基础</option><option>成人基础</option><option>进阶</option></select></label>
+<label>课时<select name="minutes"><option>30</option><option selected>45</option><option>60</option><option>90</option></select></label>
+<button class="primary" id="generate">生成 AI 教案</button><button class="quiet" type="button" id="sample">载入示例</button></form>
+<section class="library"><h2>课件库</h2><p>保存在当前浏览器</p><div id="library"></div></section></aside>
+<div class="content"><section class="viewer"><div class="topline"><h2>写生观察</h2><span id="asset-label">互动示例 · 郁金香</span></div>
+<div class="stage"><canvas id="flower" width="850" height="450" aria-label="郁金香互动写生示意图"></canvas><img id="reference" alt="当前教学参考图" hidden></div>
+<div class="controls"><div id="views" aria-label="观察角度"></div><label id="bloom-control">绽放 <input id="bloom" type="range" min="0" max="100" value="66"></label><button id="play">播放绽放</button><button id="image">生成当前参考图</button></div></section>
+<section class="lesson"><div class="topline"><h2>课件编辑</h2><div class="actions"><button id="save">保存课件</button><button id="export" class="primary">下载 PPTX</button></div></div>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="editor"></div></section></div></div></main></body></html>

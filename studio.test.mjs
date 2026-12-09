@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createStudioServer} from './server.mjs';
+import {makePptx} from './pptx.mjs';
+import {readBrief,sampleLesson,validLesson} from './agent.mjs';
+
+test('validates course inputs and lesson structure',()=>{
+  assert.deepEqual(readBrief({theme:' 郁金香 ',medium:'素描',level:'儿童入门',minutes:45}),
+    {theme:'郁金香',medium:'素描',level:'儿童入门',minutes:45});
+  assert.throws(()=>readBrief({theme:'花',medium:'toString',level:'儿童入门',minutes:45}));
+  assert.ok(validLesson(sampleLesson()));
+  assert.ok(!validLesson({...sampleLesson(),steps:[]}));
+});
+
+test('exports editable text and optional reference images',()=>{
+  const pptx=makePptx({...sampleLesson(),title:'写生 & 光 < 影'},{front:'iVBORw0KGgo='});
+  assert.equal(pptx.readUInt32LE(),0x04034b50);
+  assert.match(pptx.toString(),/<a:t>写生 &amp; 光 &lt; 影<\/a:t>/);
+  assert.match(pptx.toString(),/ppt\/media\/slide1.png/);
+});
+
+test('serves the workbench, sample, and PPTX endpoint',async()=>{
+  const server=createStudioServer();
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;
+  try {
+    const page=await fetch(base);
+    assert.match(await page.text(),/今天画什么/);
+    assert.equal((await fetch(base+'/app.js')).status,200);
+    const {lesson}=await (await fetch(base+'/api/sample')).json();
+    const post=(path,body,headers={})=>fetch(base+path,{method:'POST',
+      headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+    assert.equal((await post('/api/pptx',{lesson:{} })).status,400);
+    assert.equal((await post('/api/pptx',{lesson},{Origin:'http://other.test'})).status,403);
+    const response=await post('/api/pptx',{lesson});
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('content-type'),/presentationml/);
+    assert.equal(Buffer.from(await response.arrayBuffer()).readUInt32LE(),0x04034b50);
+  } finally { await new Promise(resolve=>server.close(resolve)); }
+});
