@@ -1,8 +1,18 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>写生课间 · 美术备课工作台</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
-<body><header><a class="brand" href="/">写生课间<span>美术备课工作台</span></a><a href="/studio3d">3D 写生与手势</a><span id="mode">连接中</span></header>
-<main><section class="intro"><h1>今天画什么？</h1><p>准备一堂课，给学生一双观察的眼睛。</p></section>
+<title>写生课间 · 美术备课工作台</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script><link rel="stylesheet" href="/platform.css"><script type="module" src="/platform.js"></script></head>
+<body><header><a class="brand" href="/">Sketch Bloom<span>写生课间</span></a><a href="/studio3d" id="open-classroom">3D 写生与手势</a><button id="open-settings" hidden>模型设置</button><span id="mode">连接中</span></header>
+<main><section class="intro hero-platform"><div><h1>今天画什么？</h1><p>从观察物体到完成一堂美术课。</p></div><div class="palette-wrap" aria-hidden="true"><span></span></div></section><section class="agent-platform" aria-labelledby="agent-title">
+<h2 id="agent-title">Agent 工作台</h2>
+<form id="agent-plan"><label>这堂课想让学生学会什么？<input name="goal" placeholder="例如：给儿童设计一堂观察花瓣结构的水彩课" maxlength="500" required></label>
+<button id="plan-button" class="primary">推荐备课步骤</button></form>
+<p id="agent-status" role="status"></p><div id="agent-results"></div></section>
+<dialog id="classroom-dialog" aria-label="3D 写生"><div class="topline"><h2>课堂观察</h2><button id="close-classroom">返回备课</button></div><iframe title="3D 写生和手势" allow="camera"></iframe></dialog><dialog id="desktop-settings"><h2>模型设置</h2>
+<form><label>OpenAI API 密钥<input type="password" name="key" autocomplete="off" maxlength="500"></label>
+<label>文本模型<input name="model" value="gpt-4.1-mini" maxlength="100"></label>
+<p id="model-status" role="status"></p>
+<button class="primary">保存设置</button><button type="button" id="clear-settings">清除密钥</button><button type="button" id="close-settings">关闭</button>
+</form></dialog>
 <div class="workbench"><aside>
 <form id="brief"><h2>课程设置</h2>
 <label>课程主题<input name="theme" required maxlength="60" value="郁金香写生"></label>

@@ -63,3 +63,16 @@ Streamlit 工作台的「AI 教学视频」支持使用课程参考图或上传 
 提交后可继续编辑课程。使用「刷新视频状态」查询，生成成功后可预览和下载 MP4。任务 ID 可复制，页面重新打开后用同一 Runway 账号恢复查询。视频文件仅临时保存在会话中，请下载留存。该视频适合动态观察展示，生成后的形态和镜头运动由模型决定。
 
 运行 `python -m unittest -v test_video_generation` 可验证任务提交与下载，不会调用真实模型。
+## Sketch Bloom 桌面工作台
+
+桌面工作台包含备课 Agent、素材 Agent、3D 写生和 PowerPoint 导出。输入备课目标，可查看推荐步骤并逐项确认执行。桌面课件库保存在本机；Streamlit 版仍单独提供 Supabase 课件库和 Runway 视频。
+
+打开右上角「模型设置」，输入自己的 OpenAI API 密钥。默认文本模型为 `gpt-4.1-mini`，参考图使用原有 OpenAI 图片模型。操作系统支持加密时，密钥加密后保存在本机。示例教案、规则编排、3D 写生和 PPTX 导出可直接体验。
+
+### 从源码启动或打包
+
+- Windows 运行 `powershell -File desktop/setup-windows.ps1`。添加 `-Package` 可打包 Windows x64 安装器。
+- macOS 运行 `bash desktop/setup-macos.sh`。添加 `--package` 可生成 Apple Silicon 和 Intel 的 DMG。
+- 脚本检查 Node.js 24+ 和 npm，缺少时从 Node.js 官网下载便携工具并校验 SHA-256，再安装项目依赖。安装包内置 Electron 运行时。
+- GitHub Actions 的「Build desktop installers」可在 Windows 和 macOS 构建。下载入口在运行记录的 Artifacts。当前配置未包含开发者签名和 macOS 公证。
+

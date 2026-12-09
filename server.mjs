@@ -1,9 +1,9 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {readBrief, validLesson, sampleLesson, lessonAgent, imageTool, views} from './agent.mjs';
+import {readBrief, validLesson, sampleLesson, lessonAgent, imageTool, views, planWorkspace} from './agent.mjs';
 import {makePptx} from './pptx.mjs';
 
-const assets = {'/studio3d':['studio3d.html','text/html'],'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
+const assets = {'/platform.js':['platform.js','text/javascript'],'/platform.css':['platform.css','text/css'],'/studio3d':['studio3d.html','text/html'],'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
 const configured = () => Boolean(process.env.OPENAI_API_KEY?.trim());
 let activeRequests = 0;
 
@@ -19,7 +19,7 @@ async function jsonBody(req) {
   try { return JSON.parse(Buffer.concat(chunks)); } catch { throw new Error('请求格式无效。'); }
 }
 
-export function createStudioServer() {
+export function createStudioServer({desktopToken} = {}) {
   return createServer(async (req,res) => {
     const path = req.url?.split('?')[0];
     function send(status, data, type = 'application/json') {
@@ -27,15 +27,22 @@ export function createStudioServer() {
       res.end(type === 'application/json' ? JSON.stringify(data) : data);
     }
     try {
+      if (desktopToken && req.headers['x-sketch-desktop'] !== desktopToken) return send(403,{error:'仅允许桌面应用访问。'});
       if (req.method === 'GET' && Object.hasOwn(assets,path)) {
         const [name,type] = assets[path];
         return send(200,await readFile(new URL('./public/' + name,import.meta.url)),type + '; charset=utf-8');
       }
       if (req.method === 'GET' && path === '/api/status') return send(200,{configured:configured()});
       if (req.method === 'GET' && path === '/api/sample') return send(200,{lesson:sampleLesson()});
-      if (req.method !== 'POST' || !['/api/lesson','/api/image','/api/pptx'].includes(path)) return send(404,{error:'页面不存在。'});
+      if (req.method !== 'POST' || !['/api/lesson','/api/image','/api/pptx','/api/plan'].includes(path)) return send(404,{error:'页面不存在。'});
       if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) return send(403,{error:'仅接受本地工作台请求。'});
       const body = await jsonBody(req);
+      if (path === '/api/plan') {
+        if (configured() && activeRequests >= 2) return send(429,{error:'工作台有任务正在运行。'});
+        activeRequests++;
+        try { return send(200,await planWorkspace(body?.goal,body?.brief,configured())); }
+        finally { activeRequests--; }
+      }
       if (path === '/api/pptx') {
         if (!validLesson(body?.lesson)) return send(400,{error:'请补全课件后再导出。'});
         const images = Object.entries(body.images ?? {}).filter(([key,value]) =>

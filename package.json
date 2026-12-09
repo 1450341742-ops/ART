@@ -1,1 +1,56 @@
-{"name":"art-lesson-studio","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.mjs","test":"node --test"}}
+{
+  "name": "art-lesson-studio",
+  "productName": "Sketch Bloom",
+  "version": "0.2.0",
+  "description": "AI art lesson studio",
+  "author": "Sketch Bloom",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.mjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "desktop": "electron .",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --x64 --arm64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^42.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.sketchbloom.studio",
+    "directories": {
+      "output": "desktop-dist"
+    },
+    "files": [
+      "desktop/**",
+      "public/**",
+      "server.mjs",
+      "agent.mjs",
+      "pptx.mjs",
+      "package.json"
+    ],
+    "artifactName": "Sketch-Bloom-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": "dmg",
+      "identity": null,
+      "category": "public.app-category.education",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Sketch Bloom uses the camera locally for optional hand gestures."
+      }
+    }
+  }
+}
+

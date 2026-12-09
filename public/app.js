@@ -221,3 +221,9 @@ run(async ()=>{
   try {await listLessons();} catch {status('课件库暂不可用，仍可编辑和导出。');}
 },'正在连接工作台…');
 
+
+window.addEventListener('sketch-model-configured',event=>{
+  ai=event.detail === true;
+  $('mode').textContent=ai?'AI 已配置':'示例模式';
+  refreshControls();
+});

@@ -1,0 +1,46 @@
+name: Build desktop installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+    branches: [main]
+    paths: ['desktop/**', 'public/**', 'server.mjs', 'agent.mjs', 'pptx.mjs', 'package.json', '.github/workflows/desktop.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-latest
+            script: dist:win
+            artifact: Sketch-Bloom-Windows
+            path: desktop-dist/*.exe
+          - name: macOS Intel and Apple Silicon
+            runner: macos-15
+            script: dist:mac
+            artifact: Sketch-Bloom-macOS
+            path: desktop-dist/*.dmg
+    runs-on: ${{ matrix.runner }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+

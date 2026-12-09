@@ -5,3 +5,7 @@
 node_modules/
 .streamlit/secrets.toml
 __pycache__/
+
+.desktop-tools/
+desktop-dist/
+

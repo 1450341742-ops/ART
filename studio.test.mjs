@@ -41,3 +41,25 @@ test('serves the workbench, sample, and PPTX endpoint',async()=>{
     assert.equal(Buffer.from(await response.arrayBuffer()).readUInt32LE(),0x04034b50);
   } finally { await new Promise(resolve=>server.close(resolve)); }
 });
+
+test('returns the local plan and protects the desktop loopback endpoint',async()=>{
+  const {once} = await import('node:events');
+  const {planWorkspace} = await import('./agent.mjs');
+  const server = createStudioServer({desktopToken:'test-desktop-token'});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  try {
+    const origin = 'http://127.0.0.1:'+server.address().port;
+    assert.equal((await fetch(origin)).status,403);
+    const headers = {'Content-Type':'application/json','X-Sketch-Desktop':'test-desktop-token'};
+    const brief = {theme:'花瓣观察',medium:'素描',level:'儿童入门',minutes:45};
+    const result = await planWorkspace('完成写生课件',brief,false);
+    assert.equal(result.source,'local');
+    assert.deepEqual(result.plan.map(step=>step.tool),['lesson','image','classroom','export']);
+    const error = await fetch(origin+'/api/plan',{method:'POST',headers,body:JSON.stringify({goal:' ',brief})});
+    assert.equal(error.status,400);
+    const page = await fetch(origin,{headers});
+    assert.match(await page.text(),/Agent 工作台/);
+  } finally {await new Promise(resolve=>server.close(resolve));}
+});
+
