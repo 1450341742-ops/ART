@@ -1,16 +1,20 @@
-from base64 import b64decode
+from base64 import b64decode, b64encode
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import re
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.util import Inches, Pt
 import streamlit as st
 import streamlit.components.v1 as components
+
+from cloud_library import CloudError, CloudLibrary, MAX_DOCUMENT_BYTES
 
 
 SAMPLE = Path(__file__).with_name("streamlit_sample.json")
@@ -146,7 +150,157 @@ def open_sample():
         "theme": "郁金香写生", "medium": MEDIA[0], "level": LEVELS[0], "minutes": 45,
     }
     st.session_state.pictures = {}
+    st.session_state.cloud_record = None
     st.session_state.revision = st.session_state.get("revision", 0) + 1
+
+
+def pack_course(brief, lesson, pictures):
+    payload = {
+        "version": 1, "brief": brief, "lesson": lesson,
+        "pictures": {label: b64encode(data).decode("ascii") for label, data in pictures.items()},
+    }
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+    if len(raw) > MAX_DOCUMENT_BYTES - 8192:
+        raise CloudError("课件超过 12 MB，请减少参考图后再试。")
+    return payload, raw
+
+
+def unpack_course(payload):
+    if not isinstance(payload, dict) or payload.get("version") != 1:
+        raise CloudError("请选择写生课间导出的版本 1 课件。")
+    brief, lesson, pictures = (payload.get(key) for key in ("brief", "lesson", "pictures"))
+    if (not isinstance(brief, dict) or not valid_text(brief.get("theme"), 60)
+            or brief.get("medium") not in MEDIA or brief.get("level") not in LEVELS
+            or brief.get("minutes") not in (30, 45, 60, 90) or not valid_lesson(lesson)
+            or not isinstance(pictures, dict)):
+        raise CloudError("课件内容不完整或格式无效。")
+    decoded = {}
+    allowed = set(VIEWS) | {f"步骤 {i}" for i in range(1, 5)}
+    for label, encoded in pictures.items():
+        try:
+            if label not in allowed or not isinstance(encoded, str):
+                raise ValueError()
+            data = b64decode(encoded, validate=True)
+            with Image.open(BytesIO(data)) as picture:
+                if picture.format != "PNG" or max(picture.size) > 2048:
+                    raise ValueError()
+                picture.verify()
+            decoded[label] = data
+        except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as error:
+            raise CloudError("课件参考图无效。请导入写生课间导出的备份。") from error
+    return brief, lesson, decoded
+
+
+def load_course(payload, cloud_record=None):
+    brief, lesson, pictures = unpack_course(payload)
+    st.session_state.brief = brief
+    st.session_state.lesson = lesson
+    st.session_state.pictures = pictures
+    st.session_state.cloud_record = cloud_record
+    st.session_state.revision += 1
+
+
+def cloud_settings():
+    try:
+        url = st.secrets.get("SUPABASE_URL", "")
+        key = st.secrets.get("SUPABASE_ANON_KEY", "")
+    except FileNotFoundError:
+        url = key = ""
+    url = os.getenv("SUPABASE_URL", url)
+    key = os.getenv("SUPABASE_ANON_KEY", key)
+    return CloudLibrary(url, key) if url and key else None
+
+
+def close_cloud_session():
+    st.session_state.pop("cloud_session", None)
+    st.session_state.pop("cloud_rows", None)
+    if st.session_state.get("cloud_record"):
+        open_sample()
+
+
+def course_library():
+    with st.sidebar.expander("课件库和备份", expanded=False):
+        upload = st.file_uploader("导入课件备份", type=["json"], accept_multiple_files=False)
+        if st.button("载入备份", disabled=upload is None):
+            try:
+                if upload.size > MAX_DOCUMENT_BYTES:
+                    raise CloudError("备份超过 12 MB。")
+                load_course(json.loads(upload.getvalue()))
+            except (ValueError, UnicodeError) as error:
+                st.error(str(error) if isinstance(error, CloudError) else "这不是有效的课件备份。")
+
+        try:
+            library = cloud_settings()
+        except CloudError as error:
+            st.error(str(error))
+            return None, None
+        if not library:
+            st.caption("云端课件库需配置 Supabase。课件仍可通过 JSON 备份跨设备导入。")
+            return None, None
+
+        session = st.session_state.get("cloud_session")
+        if not session:
+            with st.form("cloud_account", clear_on_submit=True):
+                email = st.text_input("课件库邮箱")
+                password = st.text_input("课件库密码", type="password")
+                submitted = st.form_submit_button("登录课件库")
+            if submitted and email.strip() and password:
+                try:
+                    session = library.sign_in(email.strip(), password)
+                    st.session_state.cloud_session = session
+                except CloudError as error:
+                    st.error(str(error))
+        if not session:
+            return library, None
+
+        st.button("退出课件库", on_click=close_cloud_session)
+        refresh = st.button("刷新课件列表")
+        if refresh or "cloud_rows" not in st.session_state:
+            try:
+                st.session_state.cloud_rows = library.list_lessons(session)
+            except CloudError as error:
+                st.error(str(error))
+        rows = st.session_state.get("cloud_rows") or []
+        if rows:
+            labels = {row["id"]: row["title"] + " · " + row["updated_at"][:10] for row in rows}
+            selected = st.selectbox("已保存课件", labels, format_func=labels.__getitem__)
+            if st.button("打开所选课件"):
+                try:
+                    record = library.open_lesson(session, selected)
+                    load_course(record["payload"], {"id": record["id"], "revision": record["revision"]})
+                except CloudError as error:
+                    st.error(str(error))
+        elif "cloud_rows" in st.session_state:
+            st.caption("课件库为空。可以先编辑示例，再保存当前课件。")
+    return library, session
+
+
+def save_and_backup(library, session, brief, lesson, pictures, ready):
+    with st.expander("保存云端课件或下载备份"):
+        if not ready:
+            st.caption("补全课程内容后即可保存。")
+            return
+        try:
+            payload, raw = pack_course(brief, lesson, pictures)
+        except CloudError as error:
+            st.error(str(error))
+            return
+        st.download_button("下载课件备份 JSON", raw, "sketch-bloom-lesson.json",
+                           mime="application/json", on_click="ignore")
+        if not session:
+            return
+        record = st.session_state.get("cloud_record")
+        save = st.button("保存当前课件至云端")
+        copy = st.button("另存为云端新课件") if record else False
+        if save or copy:
+            try:
+                saved = library.save_lesson(session, lesson["title"].strip(), payload, None if copy else record)
+            except CloudError as error:
+                st.error(str(error))
+                return
+            st.session_state.cloud_record = saved
+            st.session_state.pop("cloud_rows", None)
+            st.success("云端课件已保存。")
 
 
 def render():
@@ -182,7 +336,10 @@ def render():
                     st.session_state.lesson = lesson
                     st.session_state.brief = brief
                     st.session_state.pictures = {}
+                    st.session_state.cloud_record = None
                     st.session_state.revision += 1
+
+    library, cloud_session = course_library()
 
     with st.expander("3D 写生、动态与课堂视频"):
         viewer = Path(__file__).with_name("public") / "studio3d.html"
@@ -221,12 +378,15 @@ def render():
                     pictures[target] = generate_picture(st.session_state.brief, instructions, api_key)
             except ValueError as error:
                 st.error(str(error))
+        if target in pictures and st.button('移除当前参考图'):
+            del pictures[target]
         if target in pictures:
             st.image(pictures[target], caption=target)
         else:
             st.caption("生成后的图片会显示在这里，并随课件一起导出。")
 
     ready = valid_lesson(lesson)
+    save_and_backup(library, cloud_session, st.session_state.brief, lesson, pictures, ready)
     if not ready:
         st.caption("补全课程内容和四个步骤后即可导出。")
     title = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", lesson["title"]).strip(" .")
