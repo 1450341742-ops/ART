@@ -76,3 +76,13 @@ Streamlit 工作台的「AI 教学视频」支持使用课程参考图或上传 
 - 脚本检查 Node.js 24+ 和 npm，缺少时从 Node.js 官网下载便携工具并校验 SHA-256，再安装项目依赖。安装包内置 Electron 运行时。
 - GitHub Actions 的「Build desktop installers」可在 Windows 和 macOS 构建。下载入口在运行记录的 Artifacts。当前配置未包含开发者签名和 macOS 公证。
 
+
+## 阿里云百炼（北京地域）
+
+桌面版 0.3.0 在「模型设置」选阿里云百炼，填 API Key 和北京地域 Workspace ID（llm-…）。文本模型留空默认 qwen-plus。知识库需要提前在百炼上传资料、创建并发布「知识检索服务」，将服务 ID（aid-…）填入设置。
+
+- 对话、联网搜索、知识库检索位于「教研对话与资料检索」。联网回答带有来源时，可将本轮观察要点用于生成参考图。
+- 写生区点击「生成参考图」调用 wan2.6-t2i。选择生成的写生图，在「百炼图生视频」中确认提交，获得任务 ID 后可手动查询并下载 MP4。视频使用 wan2.6-i2v-flash，720P、5 秒、无声。
+- Web 开发版可用环境变量 SKETCH_MODEL_PROVIDER=bailian、DASHSCOPE_API_KEY、DASHSCOPE_WORKSPACE_ID、DASHSCOPE_RETRIEVAL_ID 和可选的 SKETCH_TEXT_MODEL。不要把密钥写入仓库。
+- 这次改动面向 Electron 与 Node 工作台。Python Streamlit 入口仍使用原有配置。
+

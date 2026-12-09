@@ -1,7 +1,7 @@
 {
   "name": "art-lesson-studio",
   "productName": "Sketch Bloom",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "AI art lesson studio",
   "author": "Sketch Bloom",
   "private": true,
@@ -31,6 +31,7 @@
       "public/**",
       "server.mjs",
       "agent.mjs",
+      "providers.mjs",
       "pptx.mjs",
       "package.json"
     ],

@@ -94,7 +94,8 @@ if (window.sketchDesktop) {
     try {
       const fields = new FormData(form);
       const result = await window.sketchDesktop.saveModel({
-        key:clearSaved?'':fields.get('key'),model:clearSaved?'':fields.get('model'),clear:clearSaved
+        key:fields.get('key'),model:fields.get('model'),provider:fields.get('provider'),
+        workspace:fields.get('workspace'),retrieval:fields.get('retrieval'),clear:clearSaved
       });
       if (result.error) {output.textContent=result.error;return;}
       form.elements.key.value = '';
@@ -107,7 +108,26 @@ if (window.sketchDesktop) {
     } finally {for (const button of controls) button.disabled = false;}
   }
   open.hidden = false;
-  open.addEventListener('click',()=>settings.showModal());
+  function syncProvider() {
+    for (const field of form.querySelectorAll('[data-bailian]')) field.hidden=form.elements.provider.value!=='bailian';
+  }
+  form.elements.provider.addEventListener('change',()=>{
+    form.elements.model.value='';
+    form.elements.key.value='';
+    syncProvider();
+  });
+  open.addEventListener('click',async ()=>{
+    try {
+      const res=await fetch('/api/status');
+      const config=await res.json();
+      form.elements.provider.value=config.configured?config.provider:'bailian';
+      form.elements.model.value=config.configured?config.model:'';
+      form.elements.workspace.value=config.workspace||'';
+      form.elements.retrieval.value=config.retrieval||'';
+    } catch {}
+    syncProvider();
+    settings.showModal();
+  });
   form.addEventListener('submit',event=>{event.preventDefault();void update(false);});
   clear.addEventListener('click',()=>void update(true));
   document.getElementById('close-settings').addEventListener('click',()=>settings.close());

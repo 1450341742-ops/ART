@@ -3,6 +3,7 @@ import {once} from 'node:events';
 import {readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
+import {normalizeConfig, publicConfig, setDesktopConfig} from '../providers.mjs';
 import {createStudioServer} from '../server.mjs';
 
 const scheme = 'sketch-bloom';
@@ -14,8 +15,6 @@ protocol.registerSchemesAsPrivileged([{scheme, privileges:{
 let window, server, bootFailed = false;
 let writes = Promise.resolve();
 const token = randomUUID();
-const launchKey = process.env.OPENAI_API_KEY;
-const launchModel = process.env.OPENAI_TEXT_MODEL;
 
 function localPage(url) {
   try {
@@ -33,16 +32,10 @@ async function loadSettings() {
   if (!safeStorage.isEncryptionAvailable()) return;
   try {
     const saved = JSON.parse(safeStorage.decryptString(await readFile(settingsPath())));
-    if (typeof saved.key === 'string') process.env.OPENAI_API_KEY = saved.key;
-    if (typeof saved.model === 'string') process.env.OPENAI_TEXT_MODEL = saved.model;
+    setDesktopConfig(normalizeConfig(saved));
   } catch (error) {
     if (error.code !== 'ENOENT') console.error('Stored model configuration could not be opened.');
   }
-}
-
-function resetEnv(key, value) {
-  if (value) process.env[key] = value;
-  else delete process.env[key];
 }
 
 function registerSettings() {
@@ -50,28 +43,24 @@ function registerSettings() {
     if (event.sender !== window?.webContents || event.senderFrame?.parent ||
         event.senderFrame?.url !== home) throw new Error('Invalid application frame');
     const job = writes.then(async () => {
-      if (!data || typeof data.key !== 'string' || typeof data.model !== 'string') return {error:'请填写有效配置。'};
-      const key = data.key.trim(), model = data.model.trim();
-      if (key.length > 500 || (key && !/^[!-~]+$/.test(key)) ||
-          (model && !/^[a-zA-Z0-9_.:-]{1,100}$/.test(model))) return {error:'请检查密钥或模型名称。'};
-      if (data.clear) {
+      if (data?.clear) {
         await rm(settingsPath(),{force:true});
-        resetEnv('OPENAI_API_KEY',launchKey);
-        resetEnv('OPENAI_TEXT_MODEL',launchModel);
-        return {configured:Boolean(launchKey),persistent:false,model:launchModel || 'gpt-4.1-mini'};
+        setDesktopConfig(undefined);
+        return {...publicConfig(),persistent:false};
       }
-      if (!key) return {error:'请输入 OpenAI API 密钥。'};
+      let config;
+      try { config = normalizeConfig(data); } catch (error) { return {error:error.message}; }
+      if (!config.key) return {error:'请输入所选服务商的 API 密钥。'};
       const persistent = safeStorage.isEncryptionAvailable();
       if (persistent) {
         const temp = settingsPath() + '.' + randomUUID();
         try {
-          await writeFile(temp,safeStorage.encryptString(JSON.stringify({key,model})),{mode:0o600,flag:'wx'});
+          await writeFile(temp,safeStorage.encryptString(JSON.stringify(config)),{mode:0o600,flag:'wx'});
           await rename(temp,settingsPath());
         } finally { await rm(temp,{force:true}); }
       }
-      process.env.OPENAI_API_KEY = key;
-      resetEnv('OPENAI_TEXT_MODEL',model);
-      return {configured:true,persistent,model:model || 'gpt-4.1-mini'};
+      setDesktopConfig(config);
+      return {...publicConfig(),persistent};
     });
     writes = job.catch(()=>{});
     return job.catch(()=>({error:'写入模型配置失败，请重试。'}));

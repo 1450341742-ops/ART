@@ -1,10 +1,11 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {readBrief, validLesson, sampleLesson, lessonAgent, imageTool, views, planWorkspace} from './agent.mjs';
+import {publicConfig, studioChat, startVideo, checkVideo} from './providers.mjs';
 import {makePptx} from './pptx.mjs';
 
-const assets = {'/platform.js':['platform.js','text/javascript'],'/platform.css':['platform.css','text/css'],'/studio3d':['studio3d.html','text/html'],'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
-const configured = () => Boolean(process.env.OPENAI_API_KEY?.trim());
+const assets = {'/wan-video.js':['wan-video.js','text/javascript'],'/research.js':['research.js','text/javascript'],'/platform.js':['platform.js','text/javascript'],'/platform.css':['platform.css','text/css'],'/studio3d':['studio3d.html','text/html'],'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
+const configured = () => publicConfig().configured;
 let activeRequests = 0;
 
 async function jsonBody(req) {
@@ -32,11 +33,29 @@ export function createStudioServer({desktopToken} = {}) {
         const [name,type] = assets[path];
         return send(200,await readFile(new URL('./public/' + name,import.meta.url)),type + '; charset=utf-8');
       }
-      if (req.method === 'GET' && path === '/api/status') return send(200,{configured:configured()});
+      if (req.method === 'GET' && path === '/api/status') return send(200,publicConfig());
       if (req.method === 'GET' && path === '/api/sample') return send(200,{lesson:sampleLesson()});
-      if (req.method !== 'POST' || !['/api/lesson','/api/image','/api/pptx','/api/plan'].includes(path)) return send(404,{error:'页面不存在。'});
+      if (req.method !== 'POST' || !['/api/lesson','/api/image','/api/pptx','/api/plan','/api/chat','/api/video/submit','/api/video/status','/api/video/download'].includes(path)) return send(404,{error:'页面不存在。'});
       if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) return send(403,{error:'仅接受本地工作台请求。'});
       const body = await jsonBody(req);
+      if (path.startsWith('/api/video/')) {
+        if (activeRequests >= 2) return send(429,{error:'工作台有任务正在运行。'});
+        activeRequests++;
+        try {
+          if (path.endsWith('/submit')) return send(200,await startVideo(body?.image,body?.prompt));
+          const download=path.endsWith('/download');
+          const result=await checkVideo(body?.id,download);
+          return download?send(200,result,'video/mp4'):send(200,result);
+        } finally {activeRequests--;}
+      }
+      if (path === '/api/chat') {
+        if (!configured()) return send(503,{error:'请先在模型设置中配置 API 密钥。'});
+        if (activeRequests >= 2) return send(429,{error:'工作台有任务正在运行。'});
+        activeRequests++;
+        try { return send(200,await studioChat(body?.mode,body?.history)); }
+        catch(error) { return send(400,{error:error.message}); }
+        finally { activeRequests--; }
+      }
       if (path === '/api/plan') {
         if (configured() && activeRequests >= 2) return send(429,{error:'工作台有任务正在运行。'});
         activeRequests++;
@@ -57,12 +76,12 @@ export function createStudioServer({desktopToken} = {}) {
           (!Number.isInteger(step) || !validLesson(body.lesson) || !body.lesson.steps[step])) {
         return send(400,{error:'请选择有效的观察视角或绘画步骤。'});
       }
-      if (!configured()) return send(503,{error:'请先在服务端配置 OPENAI_API_KEY，也可以载入示例。'});
+      if (!configured()) return send(503,{error:'请先在服务端配置模型密钥，也可以载入示例。'});
       if (activeRequests >= 2) return send(429,{error:'正在生成内容，请稍后重试。'});
       activeRequests++;
       try {
         return path === '/api/lesson' ? send(200,{lesson:await lessonAgent(brief)})
-          : send(200,{image:await imageTool(brief,body.view,body.lesson?.steps?.[step])});
+          : send(200,{image:await imageTool(brief,body.view,body.lesson?.steps?.[step],typeof body.research==="string"?body.research.slice(0,1500):"")});
       } catch (error) {
         return send(502,{error:['TimeoutError','TypeError'].includes(error.name) ? '模型连接超时或中断，请重试。' : error.message});
       } finally { activeRequests--; }

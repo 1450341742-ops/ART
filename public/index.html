@@ -1,16 +1,26 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>写生课间 · 美术备课工作台</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script><link rel="stylesheet" href="/platform.css"><script type="module" src="/platform.js"></script></head>
+<title>写生课间 · 美术备课工作台</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script><link rel="stylesheet" href="/platform.css"><script type="module" src="/platform.js"></script><script type="module" src="/research.js"></script><script type="module" src="/wan-video.js"></script></head>
 <body><header><a class="brand" href="/">Sketch Bloom<span>写生课间</span></a><a href="/studio3d" id="open-classroom">3D 写生与手势</a><button id="open-settings" hidden>模型设置</button><span id="mode">连接中</span></header>
 <main><section class="intro hero-platform"><div><h1>今天画什么？</h1><p>从观察物体到完成一堂美术课。</p></div><div class="palette-wrap" aria-hidden="true"><span></span></div></section><section class="agent-platform" aria-labelledby="agent-title">
 <h2 id="agent-title">Agent 工作台</h2>
 <form id="agent-plan"><label>这堂课想让学生学会什么？<input name="goal" placeholder="例如：给儿童设计一堂观察花瓣结构的水彩课" maxlength="500" required></label>
 <button id="plan-button" class="primary">推荐备课步骤</button></form>
 <p id="agent-status" role="status"></p><div id="agent-results"></div></section>
-<dialog id="classroom-dialog" aria-label="3D 写生"><div class="topline"><h2>课堂观察</h2><button id="close-classroom">返回备课</button></div><iframe title="3D 写生和手势" allow="camera"></iframe></dialog><dialog id="desktop-settings"><h2>模型设置</h2>
-<form><label>OpenAI API 密钥<input type="password" name="key" autocomplete="off" maxlength="500"></label>
-<label>文本模型<input name="model" value="gpt-4.1-mini" maxlength="100"></label>
-<p id="model-status" role="status"></p>
+<details class="agent-platform"><summary>教研对话与资料检索</summary>
+<form id="research-form"><label>模式<select name="mode"><option value="chat">对话</option><option value="web">联网搜索</option><option value="knowledge">知识库检索</option></select></label>
+<label>问题<input name="question" maxlength="1500" required placeholder="例如：儿童如何观察郁金香花瓣结构？"></label><button id="research-ask">发送</button></form>
+<div id="research-output" aria-live="polite"></div><p id="research-status" role="status"></p>
+<button type="button" id="research-apply" hidden>用这轮联网结果辅助生图</button>
+<button type="button" id="research-reset">清空对话</button></details><details class="agent-platform"><summary>百炼图生视频</summary>
+<form id="wan-video-form"><label>动作描述<input name="prompt" maxlength="800" value="由正面缓慢转向侧面，保持主体形态和干净背景。" required></label>
+<label><input name="confirm" type="checkbox">确认使用当前参考图并消耗百炼额度</label><button>生成 5 秒短片</button>
+<label>视频任务 ID<input name="task" maxlength="36"></label><button type="button" id="wan-video-check">查询并预览</button>
+</form><p id="wan-video-status" role="status"></p><video id="wan-video-preview" controls hidden style="max-width:100%"></video>
+<a id="wan-video-download" download="Sketch-Bloom-Video.mp4" hidden>下载 MP4</a></details><dialog id="classroom-dialog" aria-label="3D 写生"><div class="topline"><h2>课堂观察</h2><button id="close-classroom">返回备课</button></div><iframe title="3D 写生和手势" allow="camera"></iframe></dialog><dialog id="desktop-settings"><h2>模型设置</h2>
+<form><label>服务商<select name="provider"><option value="bailian">阿里云百炼（北京）</option><option value="openai">OpenAI</option></select></label><label>API 密钥<input type="password" name="key" autocomplete="off" maxlength="500"></label>
+<label>文本模型<input name="model" placeholder="留空使用服务商默认模型" maxlength="100"></label>
+<label data-bailian>Workspace ID<input name="workspace" placeholder="llm-…"></label><label data-bailian>知识检索服务 ID（选填）<input name="retrieval" placeholder="aid-…"></label><p id="model-status" role="status"></p>
 <button class="primary">保存设置</button><button type="button" id="clear-settings">清除密钥</button><button type="button" id="close-settings">关闭</button>
 </form></dialog>
 <div class="workbench"><aside>

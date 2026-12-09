@@ -1,5 +1,7 @@
 const $ = id => document.getElementById(id);
 const form = $('brief');
+let researchContext='';
+window.addEventListener('sketch-research',event=>{researchContext=event.detail||'';});
 const sampleBrief = {theme:'郁金香写生',medium:'素描',level:'儿童入门',minutes:45};
 const angles = {front:['正面',0,0.12],side:['侧面',Math.PI/2,0.12],upper:['俯视',0,1.25]};
 let lesson, brief, key, images = {}, view = 'front', playing = false, busy = false, ai = false, rotation = 0;
@@ -92,6 +94,7 @@ function renderStage() {
   for (const el of $('views').children) el.setAttribute('aria-pressed',String(el.dataset.view===view));
   const data = images[view], showFlower = !data && Object.hasOwn(angles,view);
   $('reference').hidden = !data;
+  window.dispatchEvent(new CustomEvent('sketch-video-frame',{detail:data||''}));
   if (data) $('reference').src = 'data:image/png;base64,' + data;
   else $('reference').removeAttribute('src');
   $('flower').hidden = !showFlower;
@@ -198,7 +201,7 @@ $('image').onclick = ()=>{
   const current=view;
   run(async ()=>{
     const input = Object.hasOwn(angles,current) ? {brief,view:current}:{brief,step:Number(current.slice(4)),lesson};
-    const output=await (await request('/api/image',input)).json();
+    const output=await (await request('/api/image',{...input,research:researchContext})).json();
     images[current]=output.image;renderStage();status('参考图已生成。保存课件可保留图片。');
   },'正在生成参考图，可能需要一两分钟…');
 };

@@ -5,7 +5,7 @@ on:
   push:
     tags: ['desktop-v*']
     branches: [main]
-    paths: ['desktop/**', 'public/**', 'server.mjs', 'agent.mjs', 'pptx.mjs', 'package.json', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'public/**', 'server.mjs', 'agent.mjs', 'providers.mjs', 'pptx.mjs', 'package.json', '.github/workflows/desktop.yml']
 
 permissions:
   contents: read

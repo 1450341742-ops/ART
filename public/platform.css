@@ -28,3 +28,7 @@ dialog form button{width:auto}
 
 #classroom-dialog{width:min(1080px,95vw);max-width:95vw}
 #classroom-dialog iframe{display:block;width:100%;height:min(680px,74vh);border:0;border-radius:10px}
+
+#research-output article{margin:12px 0;padding:10px;border-left:3px solid #ba7666;background:#f8efe5;overflow-wrap:anywhere}
+#research-output p{white-space:pre-wrap;margin:4px 0}
+.agent-platform summary{cursor:pointer;font-weight:600;margin-bottom:10px}
