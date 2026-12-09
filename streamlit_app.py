@@ -15,6 +15,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from cloud_library import CloudError, CloudLibrary, MAX_DOCUMENT_BYTES
+from video_panel import render_video_panel
 
 
 SAMPLE = Path(__file__).with_name("streamlit_sample.json")
@@ -384,6 +385,8 @@ def render():
             st.image(pictures[target], caption=target)
         else:
             st.caption("生成后的图片会显示在这里，并随课件一起导出。")
+
+    render_video_panel(pictures)
 
     ready = valid_lesson(lesson)
     save_and_backup(library, cloud_session, st.session_state.brief, lesson, pictures, ready)
