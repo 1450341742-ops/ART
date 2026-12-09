@@ -4,7 +4,7 @@ import {normalizeConfig,setDesktopConfig,publicConfig,complete,studioChat,genera
 
 test('Bailian adapters use separate endpoints and never expose credentials',async t=>{
   const original=globalThis.fetch;
-  const config=normalizeConfig({provider:'bailian',key:'test-key',workspace:'llm-test123',retrieval:'aid-test123'});
+  const config=normalizeConfig({provider:'bailian',key:'test-key',workspace:'ws-test123',retrieval:'aid-test123'});
   setDesktopConfig(config);
   t.after(()=>{globalThis.fetch=original;setDesktopConfig(undefined);});
   assert.equal(publicConfig().model,'qwen-plus');

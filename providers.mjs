@@ -9,7 +9,7 @@ export function normalizeConfig(input={}) {
   const workspace=provider==='bailian' && typeof input.workspace==='string' ? input.workspace.trim() : '';
   const retrieval=provider==='bailian' && typeof input.retrieval==='string' ? input.retrieval.trim() : '';
   if (key.length>500 || /[^!-~]/.test(key) || (model && !/^[a-zA-Z0-9_.:-]{1,100}$/.test(model))) throw new Error('请检查密钥或模型名称。');
-  if (workspace && !/^llm-[a-z0-9]{1,64}$/.test(workspace)) throw new Error('请输入有效的百炼 Workspace ID。');
+  if (workspace && !/^(?:llm|ws)-[a-z0-9]{1,64}$/.test(workspace)) throw new Error('请输入有效的百炼 Workspace ID。');
   if (retrieval && (!workspace || !/^aid-[a-zA-Z0-9]{1,80}$/.test(retrieval))) throw new Error('请输入有效的百炼检索服务 ID。');
   return {provider,key,model:model||defaults[provider],workspace,retrieval};
 }
