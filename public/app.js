@@ -3,8 +3,8 @@ const form = $('brief');
 let researchContext='';
 window.addEventListener('sketch-research',event=>{researchContext=event.detail||'';});
 const sampleBrief = {theme:'郁金香写生',medium:'素描',level:'儿童入门',minutes:45};
-const angles = {front:['正面',0,0.12],side:['侧面',Math.PI/2,0.12],upper:['俯视',0,1.25]};
-let lesson, brief, key, images = {}, view = 'front', playing = false, busy = false, ai = false, rotation = 0;
+const angles = {front:'正面',side:'侧面',upper:'俯视',detail:'局部特写'};
+let lesson, brief, key, images = {}, photos = {}, view = 'front', busy = false, ai = false;
 const db = new Promise((resolve,reject)=>{
   const req = indexedDB.open('art-lesson-studio',1);
   req.onupgradeneeded = () => req.result.createObjectStore('lessons',{keyPath:'key'});
@@ -56,9 +56,9 @@ async function run(work,message) {
 }
 
 function open(data) {
-  ({lesson, brief, images, key} = data);
+  ({lesson, brief, images, photos={}, key} = data);
   for (const [name,value] of Object.entries(brief)) form.elements.namedItem(name).value = value;
-  view = 'front'; rotation = 0;
+  view = 'front';
   renderEditor(); renderStage();
 }
 
@@ -74,38 +74,44 @@ function renderEditor() {
   const editor = $('editor'); editor.replaceChildren();
   if (!lesson) return;
   field(editor,'课件标题',lesson,'title',80,false);
-  field(editor,'教学目标',lesson,'objective',260);
-  field(editor,'工具材料',lesson,'materials',180);
-  field(editor,'知识与技法',lesson,'knowledge',320);
+  field(editor,'教学目标',lesson,'objective',500);
+  field(editor,'工具材料',lesson,'materials',350);
+  field(editor,'知识与技法',lesson,'knowledge',800);
   lesson.steps.forEach((step,i)=>{
     const row = document.createElement('details'), summary = document.createElement('summary');
     summary.textContent = '步骤 '+(i+1)+' · '+step.title;
     row.append(summary);
     field(row,'步骤名称',step,'title',36,false);
-    field(row,'操作说明',step,'body',240);
+    field(row,'操作说明',step,'body',550);
     row.querySelector('input').addEventListener('input',event=>{summary.textContent = '步骤 '+(i+1)+' · '+event.target.value;});
     row.append(button('查看此步骤参考图',()=>{view='step'+i; renderStage();})); editor.append(row);
   });
-  field(editor,'课堂练习',lesson,'assignment',260);
+  field(editor,'课堂练习',lesson,'assignment',500);
   refreshControls();
 }
 
 function renderStage() {
   for (const el of $('views').children) el.setAttribute('aria-pressed',String(el.dataset.view===view));
-  const data = images[view], showFlower = !data && Object.hasOwn(angles,view);
-  $('reference').hidden = !data;
-  window.dispatchEvent(new CustomEvent('sketch-video-frame',{detail:data||''}));
-  if (data) $('reference').src = 'data:image/png;base64,' + data;
+  const photo=photos[view], data=images[view];
+  const src=photo ? 'data:'+photo.mime+';base64,'+photo.data : data ? 'data:image/png;base64,'+data : '';
+  $('reference').hidden=!src;
+  $('photo-empty').hidden=Boolean(src);
+  $('photo-empty').textContent=Object.hasOwn(angles,view) ? '打开实物写生观察，搜索照片并加入课件。' : '此步骤暂无示意图。';
+  if(src) $('reference').src=src;
   else $('reference').removeAttribute('src');
-  $('flower').hidden = !showFlower;
-  $('bloom-control').hidden = !showFlower;
-  $('play').hidden = !showFlower;
-  if (!showFlower) playing = false;
-  $('play').textContent = playing ? '暂停绽放':'播放绽放';
-  $('asset-label').textContent = data ? 'AI 生成 · '+(angles[view]?.[0] || '步骤 '+(Number(view.slice(4))+1))
-    : showFlower ? '互动示例 · 郁金香' : '此步骤暂无参考图';
-  if (showFlower) drawFlower();
+  $('image').hidden=Object.hasOwn(angles,view);
+  $('asset-label').textContent=photo ? '实物照片 · '+angles[view]
+    : data ? 'AI 教学示意 · '+(angles[view] ?? '步骤 '+(Number(view.slice(4))+1)) : '';
+  window.dispatchEvent(new CustomEvent('sketch-video-frame',{detail:photo ? {mime:photo.mime,data:photo.data} : data||''}));
 }
+
+window.addEventListener('sketch-photo',event=>{
+  if(!lesson) return status('请先打开或生成一份课件。');
+  const {view:angle,photo}=event.detail;
+  if(!Object.hasOwn(angles,angle)) return;
+  photos[angle]=photo;view=angle;renderStage();
+  status('照片已加入课件，保存课件可保留照片。');
+});
 
 async function listLessons() {
   const items = await libraryRequest('readonly',store=>store.getAll());
@@ -114,73 +120,11 @@ async function listLessons() {
   })));
 }
 
-const canvas = $('flower'), ctx = canvas.getContext('2d');
-
-function drawFlower() {
-  if (!ctx) return;
-  const [label,baseYaw,pitch] = angles[view] ?? angles.front;
-  const yaw = baseYaw + rotation, opening = Number($('bloom').value)/100;
-  const centerX = canvas.width/2, centerY = canvas.height*.46;
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  const project = ([x,y,z])=>{
-    const across = x*Math.cos(yaw) - z*Math.sin(yaw), depth = x*Math.sin(yaw)+z*Math.cos(yaw);
-    return [centerX+across,centerY-y*Math.cos(pitch)+depth*Math.sin(pitch),y*Math.sin(pitch)+depth*Math.cos(pitch)];
-  };
-  function shape(points,fill) {
-    ctx.beginPath(); points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
-    ctx.closePath(); ctx.fillStyle=fill; ctx.fill();
-  }
-  shape([[-6,0,0],[6,0,0],[16,-157,0],[8,-162,0]].map(project),'#516747');
-  shape([[11,-120,0],[-73,-95,17],[-101,-47,23],[-56,-71,14],[12,-106,0]].map(project),'#6e875e');
-  shape([[12,-143,0],[63,-129,-8],[108,-78,-18],[74,-96,-13],[11,-126,0]].map(project),'#7d8f62');
-  const petals = Array.from({length:8},(_,i)=>{
-    const angle = i*Math.PI/4;
-    const edge = direction=>Array.from({length:25},(_,j)=>{
-      const t=j/24, radius=7+t*(23+81*opening)+(i%2)*9*t;
-      const width=direction*Math.sin(Math.PI*t)**.8*(27+12*opening);
-      return project([Math.cos(angle)*radius-Math.sin(angle)*width,
-        t*(105-54*opening)+Math.sin(Math.PI*t)*19,
-        Math.sin(angle)*radius+Math.cos(angle)*width]);
-    });
-    const left=edge(1),right=edge(-1);
-    return {points:[...left,...right.reverse()],depth:left[13][2],i,tip:left[24]};
-  }).sort((a,b)=>a.depth-b.depth);
-  for (const petal of petals) {
-    const gradient = ctx.createLinearGradient(centerX,centerY,petal.tip[0]+.1,petal.tip[1]+.1);
-    gradient.addColorStop(0,'#862e49'); gradient.addColorStop(.58,petal.i%2?'#ca616a':'#b84a61'); gradient.addColorStop(1,'#f2a084');
-    shape(petal.points,gradient);
-  }
-  if (view==='upper' && opening>.28) {
-    ctx.fillStyle='#d99f4b';ctx.beginPath();ctx.ellipse(centerX,centerY,14,10,0,0,Math.PI*2);ctx.fill();
-  }
-  canvas.setAttribute('aria-label',label+'郁金香互动写生示意图');
+for (const [name,label] of Object.entries(angles)) {
+  const el=button(label,()=>{view=name;renderStage();});
+  el.dataset.view=name;
+  $('views').append(el);
 }
-
-for (const [name,[label]] of Object.entries(angles)) {
-  const el=button(label,()=>{view=name;rotation=0;renderStage();});
-  el.dataset.view=name; $('views').append(el);
-}
-$('bloom').oninput = drawFlower;
-$('play').onclick = ()=>{
-  playing=!playing; renderStage();
-  if (!playing) return;
-  const started = performance.now();
-  function tick(now) {
-    if (!playing) return;
-    const progress = Math.min(1,(now-started)/2600);
-    $('bloom').value=String(100*progress); drawFlower();
-    if (progress<1) requestAnimationFrame(tick);
-    else {playing=false;renderStage();}
-  }
-  requestAnimationFrame(tick);
-};
-let pointerX;
-canvas.onpointerdown = event=>{pointerX=event.clientX;canvas.setPointerCapture(event.pointerId);};
-canvas.onpointermove = event=>{
-  if (pointerX===undefined) return;
-  rotation+=(event.clientX-pointerX)/110; pointerX=event.clientX;drawFlower();
-};
-canvas.onlostpointercapture = ()=>{pointerX=undefined;};
 
 async function sample() {
   const data = await (await request('/api/sample')).json();
@@ -207,11 +151,11 @@ $('image').onclick = ()=>{
 };
 $('save').onclick = ()=>run(async ()=>{
   if (!lesson.title.trim()) throw new Error('请填写课件标题。');
-  await libraryRequest('readwrite',store=>store.put({key,brief,lesson,images,updated:Date.now()}));
+  await libraryRequest('readwrite',store=>store.put({key,brief,lesson,images,photos,updated:Date.now()}));
   await listLessons();status('课件已保存到当前浏览器。');
 },'正在保存…');
 $('export').onclick = ()=>run(async ()=>{
-  const blob=await (await request('/api/pptx',{lesson,images})).blob();
+  const blob=await (await request('/api/pptx',{lesson,images,photos,brief})).blob();
   const url=URL.createObjectURL(blob), link=document.createElement('a');
   link.href=url;link.download=(lesson.title.replace(/[\\/:*?"<>|]/g,'_').trim()||'美术课件')+'.pptx';
   link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);status('可编辑 PPTX 已生成。');

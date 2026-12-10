@@ -1,4 +1,4 @@
-import {app, BrowserWindow, ipcMain, protocol, safeStorage, session} from 'electron';
+import {app, BrowserWindow, ipcMain, protocol, safeStorage, session, shell} from 'electron';
 import {once} from 'node:events';
 import {readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -76,7 +76,13 @@ function openWindow() {
       sandbox:true, nodeIntegration:false, webSecurity:true
     }
   });
-  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  window.webContents.setWindowOpenHandler(({url})=>{
+    const parsed=new URL(url);
+    if (['https:','http:'].includes(parsed.protocol) && !parsed.username && !parsed.password) {
+      void shell.openExternal(parsed.href).catch(()=>{});
+    }
+    return {action:'deny'};
+  });
   window.webContents.on('will-navigate',(event,url)=>{if(!localPage(url))event.preventDefault();});
   window.webContents.on('will-attach-webview',event=>event.preventDefault());
   window.on('closed',()=>{window = undefined;});

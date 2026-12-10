@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实物写生观察</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/platform.css">
+<main class="photo-room">
+<form id="photo-form"><label>实物关键词<input name="query" maxlength="150" required placeholder="例如 tulip 或 郁金香"></label>
+<button>搜索实拍素材</button></form>
+<div id="photo-angles"><button data-angle="front">正面</button> <button data-angle="side">侧面</button> <button data-angle="upper">俯视</button> <button data-angle="detail">局部特写</button></div>
+<p id="photo-status" role="status"></p>
+<div class="photo-stage"><img id="photo-large" alt="" hidden></div>
+<div class="controls" id="photo-tools" hidden><button id="photo-play">播放照片</button><button id="photo-zoom">放大细节</button>
+<a id="photo-source" target="_blank" rel="noopener noreferrer">原图与授权</a><button id="photo-use">加入课件</button></div>
+<p id="photo-credit"></p><div id="photo-gallery" class="photo-gallery"></div>
+</main><script type="module" src="/observe.js"></script></html>

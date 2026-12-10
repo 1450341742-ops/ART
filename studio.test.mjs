@@ -65,3 +65,32 @@ test('returns the local plan and protects the desktop loopback endpoint',async()
   } finally {await new Promise(resolve=>server.close(resolve));}
 });
 
+
+import {findPhotos,loadPhoto} from './photos.mjs';
+
+test('keeps photo attribution and rejects untrusted image downloads',async()=>{
+  const original=globalThis.fetch;
+  let count=0;
+  globalThis.fetch=async url=>{
+    count++;
+    assert.equal(url.hostname,'commons.wikimedia.org');
+    assert.match(url.searchParams.get('gsrsearch'),/tulip.*side profile/);
+    return Response.json({query:{pages:[
+      {index:1,title:'File:Tulip.jpg',imageinfo:[{
+        mime:'image/jpeg',thumburl:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a/Tulip.jpg/1000px-Tulip.jpg',
+        descriptionurl:'https://commons.wikimedia.org/wiki/File:Tulip.jpg',
+        extmetadata:{Artist:{value:'<b>Example author</b>'},LicenseShortName:{value:'CC BY 4.0'}}
+      }]},
+      {index:2,title:'File:External.jpg',imageinfo:[{mime:'image/jpeg',thumburl:'https://example.org/x.jpg'}]}
+    ]}});
+  };
+  try {
+    const [photo,...others]=await findPhotos('郁金香写生','side');
+    assert.deepEqual(others,[]);
+    assert.equal(photo.artist,'Example author');
+    assert.equal(photo.license,'CC BY 4.0');
+    assert.equal(photo.angle,'side');
+    await assert.rejects(loadPhoto('https://example.org/foreign.jpg'),/图库/);
+    assert.equal(count,1);
+  } finally {globalThis.fetch=original;}
+});

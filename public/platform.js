@@ -3,8 +3,8 @@ const results = document.getElementById('agent-results');
 const message = document.getElementById('agent-status');
 const names = {
   lesson:['备课 Agent','生成可编辑的教学目标、材料与绘画步骤。','生成教案'],
-  image:['素材 Agent','为当前课程生成一个观察角度的参考图。','生成参考图'],
-  classroom:['互动写生','用三维模型做多角度、绽放动画和手势观察。','打开写生台'],
+  image:['素材 Agent','为当前课程搜索实物写生照片。','搜索实物照片'],
+  classroom:['互动写生','搜索实物照片，切换角度、播放和放大观察。','打开写生台'],
   export:['课件导出','把当前教案和参考图整理成 PowerPoint。','下载 PPTX']
 };
 const studioForm = document.getElementById('brief');
@@ -14,7 +14,8 @@ const classroom = document.getElementById('classroom-dialog');
 const classroomFrame = classroom.querySelector('iframe');
 
 function showClassroom() {
-  classroomFrame.src = '/studio3d';
+  const theme=document.querySelector('#brief [name=theme]').value;
+  classroomFrame.src = '/observe?'+new URLSearchParams({theme});
   classroom.showModal();
 }
 
@@ -22,11 +23,12 @@ document.getElementById('open-classroom').addEventListener('click',event=>{
   event.preventDefault();
   showClassroom();
 });
+document.getElementById('open-observation').addEventListener('click',showClassroom);
 document.getElementById('close-classroom').addEventListener('click',()=>classroom.close());
 classroom.addEventListener('close',()=>classroomFrame.removeAttribute('src'));
 
 function runTool(key) {
-  if (key === 'classroom') {
+  if (key === 'classroom' || key === 'image') {
     showClassroom();
     return;
   }

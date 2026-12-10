@@ -17,22 +17,49 @@ reset.addEventListener('click',clear);
 window.addEventListener('sketch-model-configured',clear);
 apply.addEventListener('click',()=>{
   window.dispatchEvent(new CustomEvent('sketch-research',{detail:research}));
-  status.textContent='已将联网观察要点加入本次参考图提示词。请在写生区点击生成。';
+  status.textContent='已将联网观察要点加入步骤示意图提示词。';
 });
 
-function append(role,text,sources=[]) {
+function append(role,text,sources=[],html='') {
   const block=document.createElement('article');
   const title=document.createElement('strong');
   title.textContent=role==='user'?'你':'教研助手';
   const value=document.createElement('p');
-  value.textContent=text;
-  block.append(title,value);
+  if(html) {
+    const rendered=document.createElement('div');
+    rendered.className='research-rich';rendered.innerHTML=html;
+    block.append(title,rendered);
+  } else {value.textContent=text;block.append(title,value);}
+  const seen=new Set();
   for (const {title,url} of sources) {
-    const source=document.createElement('div');
-    source.textContent='来源 · '+title+(url ? ' · '+url : '');
+    if(seen.has(url||title)) continue;
+    seen.add(url||title);
+    const source=document.createElement(url?'a':'span');
+    source.className='research-source';
+    source.textContent=title===url ? new URL(url).hostname : title;
+    if(url){source.href=url;source.target='_blank';source.rel='noopener noreferrer';}
     block.append(source);
   }
   output.append(block);
+  return block;
+}
+
+async function showPhotos(question,block) {
+  try {
+    const response=await fetch('/api/photos',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({query:question.slice(0,150)})});
+    if(!response.ok || !block.isConnected) return;
+    const {photos}=await response.json();
+    if(!photos.length) return;
+    const gallery=document.createElement('div');gallery.className='photo-gallery';
+    for(const photo of photos.slice(0,4)) {
+      const link=document.createElement('a');link.href=photo.source;link.target='_blank';link.rel='noopener noreferrer';
+      const img=document.createElement('img');img.src=photo.image;img.alt=photo.title;img.loading='lazy';
+      link.append(img,document.createTextNode(photo.title));
+      gallery.append(link);
+    }
+    block.append(gallery);
+  } catch {}
 }
 
 form.addEventListener('submit',async event=>{
@@ -51,7 +78,8 @@ form.addEventListener('submit',async event=>{
     if (!response.ok) throw new Error(data.error);
     history=[...context,{role:'user',content:question},{role:'assistant',content:data.answer}];
     append('user',question);
-    append('assistant',data.answer,data.sources);
+    const block=append('assistant',data.answer,data.sources,data.html);
+    if(selected==='web' || /图片|照片|实拍|配图/.test(question)) void showPhotos(question,block);
     form.elements.question.value='';
     if (selected==='web') {
       research=data.answer.slice(0,1500);

@@ -91,7 +91,7 @@ async function downloadAsset(link,max) {
   if (url.protocol!=='https:' || url.host!==url.hostname || url.username || url.password ||
       !/^dashscope-[a-z0-9-]+\.oss-[a-z0-9-]+\.aliyuncs\.com$/.test(url.hostname)) throw new Error('模型返回了未受支持的素材地址（'+url.hostname.slice(0,120)+'）。');
   const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(65000)});
-  if (!response.ok || !response.body) throw new Error('素材下载失败，请稍后重试。');
+  if (!response.ok || !response.body) throw new Error('素材下载失败（HTTP '+response.status+'）。链接过期时请在百炼控制台检查任务。');
   const reader=response.body.getReader();
   const chunks=[];
   let length=0;
@@ -185,12 +185,16 @@ function videoConfig() {
 }
 
 export async function startVideo(image,prompt) {
-  if (typeof image!=='string' || image.length>8_000_000 || !/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(image) ||
-      typeof prompt!=='string' || !prompt.trim() || prompt.length>800) throw new Error('请选择大小合适的 PNG 参考图并填写动作描述。');
+  const mime=typeof image==='string' ? 'image/png' : image?.mime;
+  const bytes=typeof image==='string' ? image : image?.data;
+  const signature=mime==='image/png' ? 'iVBORw0KGgo' : mime==='image/jpeg' ? '/9j/' : '';
+  if (!signature || typeof bytes!=='string' || bytes.length>8_000_000 ||
+      !bytes.startsWith(signature) || !/^[A-Za-z0-9+/]+=*$/.test(bytes) ||
+      typeof prompt!=='string' || !prompt.trim() || prompt.length>800) throw new Error('请选择大小合适的 PNG 或 JPEG 参考图并填写动作描述。');
   const {config,origin}=videoConfig();
   try {
     const data=await request(origin+'/api/v1/services/aigc/video-generation/video-synthesis',{
-      model:'wan2.6-i2v-flash',input:{img_url:'data:image/png;base64,'+image,prompt:prompt.trim()},
+      model:'wan2.6-i2v-flash',input:{img_url:'data:'+mime+';base64,'+bytes,prompt:prompt.trim()},
       parameters:{resolution:'720P',duration:5,audio:false,watermark:true}
     },config.key,25000,{'X-DashScope-Async':'enable'});
     const id=data.output?.task_id;
@@ -209,7 +213,12 @@ export async function checkVideo(id,download=false) {
   const result=data.output;
   if (!download) return {status:result?.task_status||'UNKNOWN'};
   if (result?.task_status!=='SUCCEEDED') throw new Error('视频尚未生成。');
-  const bytes=await downloadAsset(result.video_url,32_000_000);
+  let bytes;
+  try { bytes=await downloadAsset(result.video_url,96_000_000); }
+  catch(error) {
+    if (['TimeoutError','TypeError'].includes(error.name)) throw new Error('视频已生成，下载连接超时或中断。可用同一个任务 ID 重新查询，无需再次生成。');
+    throw new Error('视频已生成，预览下载失败。'+error.message);
+  }
   if (bytes.length<12 || bytes.toString('ascii',4,8)!=='ftyp') throw new Error('百炼未返回有效的 MP4 文件。');
   return bytes;
 }
