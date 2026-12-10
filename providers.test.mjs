@@ -16,6 +16,7 @@ test('Bailian adapters use separate endpoints and never expose credentials',asyn
     const {hostname,pathname}=new URL(address);
     received.push({hostname,pathname,options});
     if (pathname.endsWith('completions')) {
+      assert.equal(hostname,'ws-test123.cn-beijing.maas.aliyuncs.com');
       const body=JSON.parse(options.body);
       assert.equal(body.model,'qwen-plus');
       if (body.enable_search) return new Response(

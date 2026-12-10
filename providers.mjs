@@ -51,7 +51,12 @@ async function request(url,body,key,timeout,extra={},method='POST') {
     headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',...extra},
     ...(body===undefined ? {} : {body:JSON.stringify(body)})
   });
-  if (!response.ok) throw new Error('模型服务返回 HTTP '+response.status+'。请检查密钥、模型权限及账户额度。');
+  if (!response.ok) {
+    const error=await response.json().catch(()=>null);
+    const code=error?.error?.code ?? error?.code;
+    const label=typeof code==='string' && /^[a-z0-9_.-]{1,100}$/i.test(code)?'（'+code+'）':'';
+    throw new Error('模型服务返回 HTTP '+response.status+label+'。请检查密钥、模型权限及账户额度。');
+  }
   const data=response.headers.get('content-type')?.includes('text/event-stream') ?
     readSearchStream(await response.text()) : await response.json();
   if (typeof data?.code==='string' && !['200','Success'].includes(data.code)) throw new Error('模型服务未完成请求，请检查工作空间和模型配置。');
@@ -67,7 +72,7 @@ export async function complete(messages,{json=false,web=false}={}) {
   const config=getConfig();
   const isBailian=config.provider==='bailian';
   if (web && !isBailian) throw new Error('当前联网搜索入口需选择阿里云百炼。');
-  const endpoint=isBailian?'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions':'https://api.openai.com/v1/chat/completions';
+  const endpoint=isBailian?workspaceOrigin(config)+'/compatible-mode/v1/chat/completions':'https://api.openai.com/v1/chat/completions';
   return request(endpoint,{
     model:config.model,messages,
     ...(json?{response_format:{type:'json_object'}}:{}),
