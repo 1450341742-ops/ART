@@ -30,7 +30,7 @@ test('Bailian adapters use separate endpoints and never expose credentials',asyn
       assert.equal(JSON.parse(options.body).agent_id,'aid-test123');
       return Response.json({data:{nodes:[{text:'教材内容',metadata:{doc_name:'教材.pdf'}}]}});
     }
-    if (pathname.endsWith('multimodal-generation/generation')) return Response.json({output:{choices:[{message:{content:[{type:'image',image:'https://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/output.png'}]}}]}});
+    if (pathname.endsWith('multimodal-generation/generation')) return Response.json({output:{choices:[{message:{content:[{type:'image',image:'https://dashscope-a717.oss-cn-beijing.aliyuncs.com/output.png'}]}}]}});
     if (pathname.endsWith('output.png')) return new Response(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSfcAAAAASUVORK5CYII=','base64'));
     if (pathname.endsWith('video-synthesis')) {
       const body=JSON.parse(options.body);

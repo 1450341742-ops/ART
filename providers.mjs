@@ -103,7 +103,7 @@ async function downloadAsset(link,max) {
   let url;
   try {url=new URL(link);} catch {throw new Error('模型未返回有效的素材链接。');}
   if (url.protocol!=='https:' || url.host!==url.hostname || url.username || url.password ||
-      !/^dashscope-result[a-z0-9-]*\.oss-[a-z0-9-]+\.aliyuncs\.com$/.test(url.hostname)) throw new Error('模型返回了未受支持的素材地址。');
+      !/^dashscope-[a-z0-9-]+\.oss-[a-z0-9-]+\.aliyuncs\.com$/.test(url.hostname)) throw new Error('模型返回了未受支持的素材地址（'+url.hostname.slice(0,120)+'）。');
   const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(65000)});
   if (!response.ok || !response.body) throw new Error('素材下载失败，请稍后重试。');
   const reader=response.body.getReader();
