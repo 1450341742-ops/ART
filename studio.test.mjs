@@ -12,11 +12,13 @@ test('validates course inputs and lesson structure',()=>{
   assert.ok(!validLesson({...sampleLesson(),steps:[]}));
 });
 
-test('exports editable text and optional reference images',()=>{
-  const pptx=makePptx({...sampleLesson(),title:'写生 & 光 < 影'},{front:'iVBORw0KGgo='});
+test('exports editable text and optional reference images',async()=>{
+  const pptx=await makePptx({...sampleLesson(),title:'写生 & 光 < 影'},{front:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSfcAAAAASUVORK5CYII='});
   assert.equal(pptx.readUInt32LE(),0x04034b50);
+  assert.match(pptx.toString(),/ppt\/theme\/theme1\.xml/);
+  assert.match(pptx.toString(),/relationships\/theme/);
   assert.match(pptx.toString(),/<a:t>写生 &amp; 光 &lt; 影<\/a:t>/);
-  assert.match(pptx.toString(),/ppt\/media\/slide1.png/);
+  assert.match(pptx.toString(),/ppt\/media\/[^<\s]+\.png/);
 });
 
 test('serves the workbench, sample, and PPTX endpoint',async()=>{

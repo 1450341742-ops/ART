@@ -1,7 +1,7 @@
 {
   "name": "art-lesson-studio",
   "productName": "Sketch Bloom",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "AI art lesson studio",
   "author": "Sketch Bloom",
   "private": true,
@@ -52,6 +52,8 @@
         "NSCameraUsageDescription": "Sketch Bloom uses the camera locally for optional hand gestures."
       }
     }
+  },
+  "dependencies": {
+    "pptxgenjs": "4.0.1"
   }
 }
-

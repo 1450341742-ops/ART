@@ -68,7 +68,7 @@ export function createStudioServer({desktopToken} = {}) {
           /^(front|side|upper|step[0-3])$/.test(key) && typeof value === 'string' &&
           /^iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(value));
         res.setHeader('Content-Disposition','attachment; filename="art-lesson.pptx"');
-        return send(200,makePptx(body.lesson,Object.fromEntries(images)),'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+        return send(200,await makePptx(body.lesson,Object.fromEntries(images)),'application/vnd.openxmlformats-officedocument.presentationml.presentation');
       }
       const brief = readBrief(body?.brief);
       const step = body.step;
