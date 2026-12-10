@@ -19,12 +19,15 @@ test('Bailian adapters use separate endpoints and never expose credentials',asyn
       assert.equal(hostname,'ws-test123.cn-beijing.maas.aliyuncs.com');
       const body=JSON.parse(options.body);
       assert.equal(body.model,'qwen-plus');
-      if (body.enable_search) return new Response(
-        'data: '+JSON.stringify({search_info:{search_results:[{title:'花卉资料',url:'https://example.com/flower'}]}})+'\n\n'+
-        'data: '+JSON.stringify({choices:[{delta:{content:'找到花卉资料。'}}]})+'\n\ndata: [DONE]\n\n',
-        {headers:{'Content-Type':'text/event-stream'}}
-      );
       return Response.json({choices:[{message:{content:'教案建议'}}]});
+    }
+    if (pathname.endsWith('/responses')) {
+      assert.equal(hostname,'ws-test123.cn-beijing.maas.aliyuncs.com');
+      assert.deepEqual(JSON.parse(options.body).tools,[{type:'web_search'}]);
+      return Response.json({output:[
+        {type:'web_search_call',status:'completed',action:{sources:[{title:'花卉资料',url:'https://example.com/flower'}]}},
+        {type:'message',role:'assistant',content:[{type:'output_text',text:'找到花卉资料。'}]}
+      ]});
     }
     if (pathname.endsWith('knowledge/search')) {
       assert.equal(JSON.parse(options.body).agent_id,'aid-test123');
